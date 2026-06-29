@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>크롬산-다이크롬산 이온 화학 평형 시뮬레이터</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'Outfit', 'system-ui', 'sans-serif'],
+              display: ['Outfit', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace'],
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js for Real-time Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+      /* Smooth custom styles for animations and sliders */
+      body {
+        font-family: 'Inter', 'system-ui', sans-serif;
+      }
+      .font-display {
+        font-family: 'Outfit', sans-serif;
+      }
+      .font-mono {
+        font-family: 'JetBrains Mono', monospace;
+      }
+      @keyframes fadeInUp {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .animate-fade-in-up {
+        animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      /* Custom glowing transitions */
+      .solution-transition {
+        transition: background-color 0.8s ease-in-out;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50/70 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Alert Banner for Events -->
+    <div id="alert-banner" class="hidden bg-slate-900 border-b border-indigo-500 text-white text-xs py-2 px-4 shadow-md text-center font-medium sticky top-0 z-50 flex items-center justify-center gap-2">
+      <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+      <span id="alert-text">시스템 알림 메시지</span>
+    </div>
+
+    <!-- Main Navigation/Header -->
+    <header class="bg-gradient-to-r from-stone-900 via-stone-805 to-indigo-950 text-white shadow-xl px-4 py-6 md:py-8">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        
+        <div class="space-y-1">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-gradient-to-tr from-orange-500 to-yellow-400 rounded-xl">
+              <i data-lucide="beaker" class="w-6 h-6 text-slate-900"></i>
+            </div>
+            <h1 class="text-xl md:text-2xl font-black tracking-tight font-display">
+              농도 기반 화학 평형 시뮬레이터 (HTML Edition)
+            </h1>
+          </div>
+          <p class="text-xs md:text-sm text-slate-300 font-light max-w-2xl">
+            다이크롬뮴산 이온(주황색)과 크롬뮴산 이온(노란색)의 가역 반응 동적 평형 및 르 샤틀리에 원리 통합 시각화 포털
+          </p>
+        </div>
+
+        <!-- Integrated Displays (pH & Qc/Kc Ratio) -->
+        <div class="flex flex-wrap gap-2.5 items-center w-full md:w-auto">
+          <!-- pH Badge -->
+          <div class="bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl flex items-center gap-2.5 border border-white/10 h-11 flex-1 md:flex-none justify-center">
+            <span class="text-stone-300 text-[10px] font-bold uppercase tracking-wider">pH 수치</span>
+            <span id="pH-display" class="text-base font-black font-mono tracking-wider text-yellow-300">5.8</span>
+            <div class="w-12 h-3 rounded bg-gradient-to-r from-orange-500 via-yellow-400 to-lime-500 overflow-hidden relative shadow-inner">
+              <div id="ph-marker" class="absolute top-0 bottom-0 w-1 bg-white shadow-md border border-slate-700 transition-all duration-300" style="left: 45%;"></div>
+            </div>
+          </div>
+
+          <!-- Qc/Kc Equilibrium state indicator -->
+          <div class="bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl flex items-center gap-2.5 border border-white/10 h-11 flex-1 md:flex-none justify-center">
+            <span class="text-stone-300 text-[10px] font-bold uppercase tracking-wider">반응 속도 비율</span>
+            <span id="qckc-display" class="text-sm font-black font-mono text-indigo-300">1.00</span>
+            <span id="state-badge" class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-500/20 text-emerald-300">
+              평형상태
+            </span>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <main class="max-w-7xl mx-auto px-4 py-8 flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      
+      <!-- Left Dashboard Column: Visualization & Graphing -->
+      <div class="lg:col-span-7 space-y-8">
+        
+        <!-- Interactive Beaker Simulation Component -->
+        <div class="flex flex-col bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <i data-lucide="beaker" class="w-5 h-5 text-amber-500"></i>
+              <h3 class="font-semibold text-slate-800 text-sm md:text-base">실시간 이온 반응 비커</h3>
+            </div>
+            
+            <button id="toggle-molecules-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-600 border border-amber-200 cursor-pointer hover:bg-amber-100 transition-all">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <span>분자 모드 ON</span>
+            </button>
+          </div>
+
+          <!-- Canvas Display area -->
+          <div class="relative bg-gradient-to-b from-stone-50 to-white flex items-center justify-center min-h-[360px]" id="canvas-container">
+            <canvas id="beaker-canvas" class="max-w-full block"></canvas>
+
+            <!-- Floating Molecule counts HUD -->
+            <div class="absolute top-4 left-4 flex flex-col gap-1 text-[11px] font-mono text-slate-500 bg-white/85 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-slate-100/80 shadow-sm">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
+                <span>Cr₂O₇²⁻ (주황색 이온): <b id="hud-dichromate" class="text-slate-800">4.0 mM</b></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block"></span>
+                <span>CrO₄²⁻ (노란색 이온): <b id="hud-chromate" class="text-slate-800">3.0 mM</b></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
+                <span>H⁺ (수소 수소이온): <b id="hud-hplus" class="text-slate-800">1.5 mM</b></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+                <span>H₂O (용매 물분자): <b id="hud-water" class="text-slate-800">6.0 상대치</b></span>
+              </div>
+            </div>
+
+            <!-- Reaction Event Spark Text Overlay -->
+            <div id="spark-notice" class="hidden absolute bottom-4 left-4 right-4 bg-slate-900/95 text-white text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-2 justify-center shadow-lg border border-slate-700">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+              <span id="spark-text" class="text-center font-medium">✨ 정반응 우세 기하급수적 변화 유입</span>
+            </div>
+          </div>
+
+          <div class="px-5 py-3.5 bg-slate-50/60 border-t border-slate-100 text-[11px] md:text-xs text-slate-500">
+            • <b>비커 이온 입자 설명:</b> 큰 주황색 분자는 다이크롬뮴산 이온, 중간 노란색 구체는 크롬뮴산 이온, 작은 빨간 알갱이는 수소이온입니다.
+          </div>
+        </div>
+
+        <!-- Real-time dynamic Chart -->
+        <div class="flex flex-col bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
+          <div class="flex flex-col md:flex-row items-start md:items-center justify-between px-5 py-4 border-b border-slate-100 gap-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="activity" class="w-5 h-5 text-indigo-505 text-indigo-500"></i>
+              <h3 class="font-semibold text-slate-800 text-sm md:text-base">이온 농도 레벨 실시간 추이 그래프</h3>
+            </div>
+            
+            <div class="flex bg-slate-100 p-1 rounded-xl self-stretch md:self-auto text-xs">
+              <button id="chart-tab-conc" class="px-3.5 py-1.5 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition-all">이온 농도 (mM)</button>
+              <button id="chart-tab-rates" class="px-3.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-medium transition-all ml-1">정/역반응 속도</button>
+            </div>
+          </div>
+
+          <div class="p-5">
+            <div class="relative w-full h-[280px]">
+              <canvas id="equilibrium-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="px-5 py-3.5 bg-indigo-50/40 border-t border-slate-100 flex items-center justify-between text-xs text-indigo-700 font-semibold" id="dynamic-status-footer">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-indigo-500"></i>
+              <span id="equilibrium-rate-compare-text">화학 가역 반응이 실시간 동적 평형에 접근하고 있습니다.</span>
+            </span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Controls, Additives & Scientific Theory Education -->
+      <div class="lg:col-span-5 space-y-8">
+        
+        <!-- Simulation Control Center Container -->
+        <div class="bg-white border border-slate-100 rounded-2xl shadow-sm p-6 space-y-6">
+          
+          <!-- Master Execution Buttons -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <div class="flex items-center gap-2">
+              <button id="play-pause-btn" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer transition-all">
+                <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                <span id="play-text">시뮬레이션 재생</span>
+              </button>
+              
+              <button id="reset-btn" class="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition-all">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>평형 초기화</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-bold text-slate-400 mr-1.5">속도:</span>
+              <button class="speed-btn px-2 py-1 text-xs font-mono rounded bg-slate-800 text-white font-bold cursor-pointer" data-speed="1">1x</button>
+              <button class="speed-btn px-2 py-1 text-xs font-mono rounded bg-white text-slate-600 border border-slate-200 cursor-pointer" data-speed="2">2x</button>
+              <button class="speed-btn px-2 py-1 text-xs font-mono rounded bg-white text-slate-600 border border-slate-200 cursor-pointer" data-speed="5">5x</button>
+            </div>
+          </div>
+
+          <!-- Shortcuts for Chemical Injecting Shock Treatments -->
+          <div>
+            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+              르 샤틀리에 평형 충격 실험 단추
+            </h4>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button id="inject-acid" class="flex flex-col items-center justify-center p-3 rounded-xl border border-red-100 hover:border-red-300 bg-red-50/40 hover:bg-red-50 text-red-700 font-bold text-center gap-1 transition-all cursor-pointer">
+                <i data-lucide="flame" class="w-4 h-4 text-red-500"></i>
+                <span class="text-[11px] md:text-xs">산 주입 (+H⁺)</span>
+                <span class="text-[9px] text-red-500 font-mono mt-0.5">색상: 주황색 변화</span>
+              </button>
+
+              <button id="inject-base" class="flex flex-col items-center justify-center p-3 rounded-xl border border-yellow-100 hover:border-yellow-300 bg-yellow-50/40 hover:bg-yellow-50 text-yellow-700 font-bold text-center gap-1 transition-all cursor-pointer">
+                <i data-lucide="droplet" class="w-4 h-4 text-yellow-600"></i>
+                <span class="text-[11px] md:text-xs">염기 주입 (-H⁺)</span>
+                <span class="text-[9px] text-yellow-600 font-mono mt-0.5">색상: 노란색 변화</span>
+              </button>
+
+              <button id="inject-water" class="flex flex-col items-center justify-center p-3 rounded-xl border border-sky-100 hover:border-sky-300 bg-sky-50/40 hover:bg-sky-50 text-sky-700 font-bold text-center gap-1 transition-all cursor-pointer">
+                <i data-lucide="beaker" class="w-4 h-4 text-sky-500"></i>
+                <span class="text-[11px] md:text-xs">물 주입 (+H₂O)</span>
+                <span class="text-[9px] text-sky-500 font-mono mt-0.5">평형 오른쪽 이동</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fine Tuning Individual chemical sliders -->
+          <div class="space-y-4 pt-3 border-t border-slate-100">
+            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+              <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+              미세 물질 농도 조절 슬라이더
+            </h4>
+
+            {/* Dichromate */}
+            <div class="space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                  다이크롬뮴산 이온 [Cr₂O₇²⁻]
+                </span>
+                <span id="lbl-dichromate" class="font-mono text-orange-600 font-bold">4.0 mM</span>
+              </div>
+              <input type="range" id="slider-dichromate" min="0.1" max="10" step="0.1" value="4.0" class="w-full accent-orange-500 h-1.5 bg-slate-100 rounded-lg cursor-pointer">
+            </div>
+
+            {/* Water */}
+            <div class="space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                  물농쇄 [H₂O]
+                </span>
+                <span id="lbl-water" class="font-mono text-sky-600 font-bold">6.0 상대치</span>
+              </div>
+              <input type="range" id="slider-water" min="0.1" max="15" step="0.1" value="6.0" class="w-full accent-sky-400 h-1.5 bg-slate-100 rounded-lg cursor-pointer">
+            </div>
+
+            {/* Chromate */}
+            <div class="space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+                  크롬뮴산 이온 [CrO₄²⁻]
+                </span>
+                <span id="lbl-chromate" class="font-mono text-yellow-600 font-bold">3.0 mM</span>
+              </div>
+              <input type="range" id="slider-chromate" min="0.1" max="10" step="0.1" value="3.0" class="w-full accent-yellow-400 h-1.5 bg-slate-100 rounded-lg cursor-pointer">
+            </div>
+
+            {/* H+ */}
+            <div class="space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                  수소 이온 [H⁺]
+                </span>
+                <span id="lbl-hplus" class="font-mono text-red-600 font-bold">1.50 mM</span>
+              </div>
+              <input type="range" id="slider-hplus" min="0.05" max="6" step="0.05" value="1.50" class="w-full accent-red-500 h-1.5 bg-slate-100 rounded-lg cursor-pointer">
+            </div>
+
+          </div>
+
+          <!-- Dynamic Reactant sliders -->
+          <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+            <div>
+              <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">정반응 속도상수 (kf)</label>
+              <input type="range" id="slider-kf" min="0.02" max="0.5" step="0.01" value="0.12" class="w-full accent-emerald-500 cursor-pointer">
+              <div id="lbl-kf" class="text-right text-[10px] font-mono text-emerald-600 font-bold mt-0.5">0.12</div>
+            </div>
+
+            <div>
+              <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">역반응 속도상수 (kr)</label>
+              <input type="range" id="slider-kr" min="0.02" max="0.5" step="0.01" value="0.08" class="w-full accent-blue-600 cursor-pointer">
+              <div id="lbl-kr" class="text-right text-[10px] font-mono text-blue-600 font-bold mt-0.5">0.08</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Academic theory helper card -->
+        <div class="bg-white border border-slate-100 rounded-2xl shadow-sm p-6 space-y-6">
+          <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <i data-lucide="book-open" class="w-5 h-5 text-indigo-500"></i>
+            <h3 class="font-semibold text-slate-800 text-base">화학 강의 노트</h3>
+          </div>
+
+          <!-- Master Chemical Formula display block -->
+          <div class="bg-gradient-to-r from-orange-50 to-yellow-50 p-4 rounded-xl border border-orange-100/60 flex flex-col items-center justify-center text-center">
+            <span class="text-[10px] font-bold text-orange-500 uppercase tracking-widest mb-1">크롬산 평형 가역 화학반응식</span>
+            <div class="text-xs md:text-sm font-mono font-bold text-slate-800 flex flex-wrap items-center justify-center gap-1.5">
+              <span class="text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded">Cr₂O₇²⁻</span>
+              <span class="text-slate-400 text-[10px]">(주황)</span>
+              <span class="text-slate-500">+</span>
+              <span class="text-sky-600">H₂O</span>
+              <span class="text-indigo-600 mx-1">
+                <i data-lucide="arrow-right-left" class="w-4 h-4 inline-block"></i>
+              </span>
+              <span class="text-yellow-600 bg-yellow-50 px-1.5 py-0.5 rounded">2CrO₄²⁻</span>
+              <span class="text-slate-400 text-[10px]">(노란)</span>
+              <span class="text-slate-500">+</span>
+              <span class="text-red-500 font-bold">2H⁺</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <div class="p-3.5 rounded-xl border border-red-50/60 bg-red-50/20 space-y-1">
+              <span class="font-bold text-xs text-red-700 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>핵심: 산성 공급
+              </span>
+              <p class="text-[10px] text-slate-600 leading-relaxed">
+                H⁺ 농도를 증강시키면 르 샤틀리에 원리에 따라 <b>역반응(←)</b>이 개시되어 용액은 오렌지빛 <b>주황색</b>으로 즉각 수렴합니다.
+              </p>
+            </div>
+
+            <div class="p-3.5 rounded-xl border border-yellow-50/60 bg-yellow-50/20 space-y-1">
+              <span class="font-bold text-xs text-yellow-700 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-yellow-400"></span>핵심: 염기성 공급
+              </span>
+              <p class="text-[10px] text-slate-600 leading-relaxed">
+                OH⁻ 이온은 H⁺와 결합하여 물을 생성(중화)하므로 H⁺가 급감합니다. 이를 극복하려 <b>정반응(→)</b>이 일어나 맑은 <b>노란색</b>으로 변화합니다.
+              </p>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </main>
+
+    <!-- Footer of Standalone Portal -->
+    <footer class="bg-stone-900 border-t border-stone-850 text-stone-400 text-xs py-8 px-4 mt-12">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="space-y-1 font-light text-center md:text-left">
+          <p class="font-semibold text-stone-300">다이크롬산-크롬산 이온 농도 가역 반응 시뮬레이터 (HTML)</p>
+          <p class="text-stone-500">Designed for Scientific and High-school Chemistry Laboratory Studies</p>
+        </div>
+        <div class="flex items-center gap-2 text-stone-500 font-mono text-[10px]">
+          <i data-lucide="database" class="w-4 h-4 text-stone-500"></i>
+          <span>Standalone Web Applet</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Core Simulation Engine Implementation JavaScript -->
+    <script>
+      // 1. Particle definitions & configurations
+      let simState = {
+        dichromate: 4.0,
+        water: 6.0,
+        chromate: 3.0,
+        hPlus: 1.5,
+        kf: 0.12,
+        kr: 0.08,
+        speed: 1,
+        isRunning: true,
+        showMolecules: true,
+        history: [],
+        maxHistoryLength: 50,
+        timeCounter: 0
+      };
+
+      // Particle physics models
+      let particles = [];
+      const canvas = document.getElementById('beaker-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Initialize UI Icon packs
+      lucide.createIcons();
+
+      // Setup Real-time dynamic chart via Chart.js
+      let activeChartTab = 'concentration'; // 'concentration' or 'rates'
+      let mainChart;
+
+      function initChart() {
+        const chartCtx = document.getElementById('equilibrium-chart').getContext('2d');
+        
+        // Populate initial mock history buffer for clean aesthetics on initial render
+        for (let i = 0; i < 20; i++) {
+          simState.history.push({
+            time: i - 20,
+            dichromate: simState.dichromate,
+            water: simState.water,
+            chromate: simState.chromate,
+            hPlus: simState.hPlus,
+            pH: calculatePH(simState.hPlus),
+            forwardRate: simState.kf * simState.dichromate * simState.water,
+            reverseRate: simState.kr * Math.pow(simState.chromate, 1.4) * Math.pow(simState.hPlus, 1.4)
+          });
+        }
+
+        const initialDatasets = getChartDatasets();
+
+        mainChart = new Chart(chartCtx, {
+          type: 'line',
+          data: {
+            labels: simState.history.map(item => `${item.time}s`),
+            datasets: initialDatasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            elements: {
+              point: { radius: 0 },
+              line: { tension: 0.2, strokeWidth: 2 }
+            },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { font: { size: 10, family: 'Inter' } }
+              },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                titleFont: { size: 11 },
+                bodyFont: { size: 11 }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { font: { size: 9 }, maxTicksLimit: 10 }
+              },
+              y: {
+                grid: { color: '#f1f5f9' },
+                ticks: { font: { size: 9 } }
+              }
+            }
+          }
+        });
+      }
+
+      function getChartDatasets() {
+        if (activeChartTab === 'concentration') {
+          return [
+            {
+              label: 'Cr₂O₇²⁻ (mM 주황)',
+              data: simState.history.map(h => h.dichromate),
+              borderColor: '#ea580c',
+              backgroundColor: 'rgba(234, 88, 12, 0.05)',
+              borderWidth: 2.5,
+              fill: false
+            },
+            {
+              label: 'CrO₄²⁻ (mM 노랑)',
+              data: simState.history.map(h => h.chromate),
+              borderColor: '#eab308',
+              backgroundColor: 'rgba(234, 179, 8, 0.05)',
+              borderWidth: 2.5,
+              fill: false
+            },
+            {
+              label: 'H⁺ (mM 수소)',
+              data: simState.history.map(h => h.hPlus),
+              borderColor: '#ef4444',
+              borderWidth: 1.5,
+              fill: false
+            },
+            {
+              label: 'H₂O (상대치 물)',
+              data: simState.history.map(h => h.water),
+              borderColor: '#38bdf8',
+              borderWidth: 1.5,
+              fill: false
+            }
+          ];
+        } else {
+          return [
+            {
+              label: '정반응 속도',
+              data: simState.history.map(h => h.forwardRate),
+              borderColor: '#10b981',
+              borderWidth: 2,
+              fill: false
+            },
+            {
+              label: '역반응 속도',
+              data: simState.history.map(h => h.reverseRate),
+              borderColor: '#4f46e5',
+              borderWidth: 2,
+              fill: false
+            }
+          ];
+        }
+      }
+
+      function updateChart() {
+        if (!mainChart) return;
+        mainChart.data.labels = simState.history.map(item => `${item.time}초`);
+        mainChart.data.datasets = getChartDatasets();
+        mainChart.update('none'); // silent fluid update
+      }
+
+      // 2. Physics & Particle managers
+      function resizeCanvas() {
+        const container = document.getElementById('canvas-container');
+        if (!canvas || !container) return;
+        canvas.width = container.clientWidth;
+        canvas.height = 360;
+      }
+
+      function createParticle(type) {
+        const w = canvas.width || 400;
+        const h = canvas.height || 360;
+        
+        const paddingX = w * 0.15;
+        const paddingY = h * 0.25;
+
+        const x = paddingX + Math.random() * (w - paddingX * 2);
+        const y = paddingY + Math.random() * (h - paddingY * 1.4);
+        
+        const angle = Math.random() * Math.PI * 2;
+        const speed = type === 'hPlus' ? 2.8 + Math.random() * 1.5 : 0.8 + Math.random() * 0.8;
+        
+        let radius = 8;
+        let color = '#ea580c';
+
+        if (type === 'dichromate') {
+          radius = 12;
+          color = '#f97316';
+        } else if (type === 'chromate') {
+          radius = 9;
+          color = '#eab308';
+        } else if (type === 'hPlus') {
+          radius = 3.5;
+          color = '#ef4444';
+        } else if (type === 'water') {
+          radius = 5.5;
+          color = '#38bdf8';
+        }
+
+        return {
+          id: Math.random().toString(36).substring(2, 9),
+          type,
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius,
+          color,
+          pulse: Math.random() * Math.PI
+        };
+      }
+
+      function syncParticlePool() {
+        // Adjust array counts to mirror concentrations
+        const targetDichromate = Math.floor(simState.dichromate * 4.4);
+        const targetChromate = Math.floor(simState.chromate * 4.4);
+        const targetHPlus = Math.floor(simState.hPlus * 5.5);
+        const targetWater = Math.floor(simState.water * 2.8);
+
+        const counts = { dichromate: 0, chromate: 0, hPlus: 0, water: 0 };
+        particles.forEach(p => { if(counts[p.type] !== undefined) counts[p.type]++ });
+
+        // Dichromate adjust
+        adjustType('dichromate', targetDichromate, counts.dichromate);
+        // Chromate adjust
+        adjustType('chromate', targetChromate, counts.chromate);
+        // H+ adjust
+        adjustType('hPlus', targetHPlus, counts.hPlus);
+        // Water adjust
+        adjustType('water', targetWater, counts.water);
+      }
+
+      function adjustType(type, target, current) {
+        if (current < target) {
+          const diff = target - current;
+          for (let i = 0; i < diff; i++) {
+            particles.push(createParticle(type));
+          }
+        } else if (current > target) {
+          const toRemove = current - target;
+          let removed = 0;
+          particles = particles.filter(p => {
+            if (p.type === type && removed < toRemove) {
+              removed++;
+              return false;
+            }
+            return true;
+          });
+        }
+      }
+
+      // Liquid physical bounds and blending
+      function getLiquidColor() {
+        const total = simState.dichromate + simState.chromate;
+        if (total === 0) return 'rgb(234, 179, 8)'; // yellow fallback
+
+        const yellowFraction = simState.chromate / total;
+        
+        // Orange rgb(249, 115, 22) -> Yellow rgb(234, 179, 8)
+        const r = Math.round(249 + (234 - 249) * yellowFraction);
+        const g = Math.round(115 + (179 - 115) * yellowFraction);
+        const b = Math.round(22 + (8 - 22) * yellowFraction);
+
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      // Physics animation frame loop
+      function runVisualAnimation() {
+        if (!canvas || !ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const w = canvas.width;
+        const h = canvas.height;
+
+        const beakerLeft = w * 0.12;
+        const beakerRight = w * 0.88;
+        const beakerWidth = beakerRight - beakerLeft;
+        const beakerTop = h * 0.18;
+        const beakerBottom = h * 0.85;
+        const beakerHeight = beakerBottom - beakerTop;
+        const liquidLevel = beakerBottom - beakerHeight * 0.72;
+
+        // A. Render Solution Fluid Layer
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(beakerLeft + 6, liquidLevel);
+        ctx.lineTo(beakerRight - 6, liquidLevel);
+        ctx.lineTo(beakerRight - 6, beakerBottom - 14);
+        ctx.arcTo(beakerRight - 6, beakerBottom - 4, beakerRight - 16, beakerBottom - 4, 15);
+        ctx.lineTo(beakerLeft + 16, beakerBottom - 4);
+        ctx.arcTo(beakerLeft + 6, beakerBottom - 4, beakerLeft + 6, beakerBottom - 16, 15);
+        ctx.closePath();
+        
+        const currentSolutionColor = getLiquidColor();
+        const liquidGrad = ctx.createLinearGradient(0, liquidLevel, 0, beakerBottom);
+        liquidGrad.addColorStop(0, currentSolutionColor + 'ad'); // semi trans top
+        liquidGrad.addColorStop(1, currentSolutionColor);
+        ctx.fillStyle = liquidGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // B. Update Molecules
+        if (simState.showMolecules) {
+          particles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+
+            // Bounce equations
+            const leftBound = beakerLeft + p.radius + 6;
+            const rightBound = beakerRight - p.radius - 6;
+            const topBound = liquidLevel + p.radius + 4;
+            const bottomBound = beakerBottom - p.radius - 8;
+
+            if (p.x < leftBound || p.x > rightBound) {
+              p.vx *= -1;
+              p.x = p.x < leftBound ? leftBound : rightBound;
+            }
+            if (p.y < topBound || p.y > bottomBound) {
+              p.vy *= -1;
+              p.y = p.y < topBound ? topBound : bottomBound;
+            }
+
+            // Draw particle
+            ctx.beginPath();
+            if (p.type === 'dichromate') {
+              // Dual orange dimer style Cr2O7^2-
+              ctx.fillStyle = '#ea580c';
+              ctx.arc(p.x - 5, p.y, p.radius * 0.72, 0, Math.PI * 2);
+              ctx.fill();
+              
+              ctx.beginPath();
+              ctx.fillStyle = '#f97316';
+              ctx.arc(p.x + 5, p.y, p.radius * 0.72, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (p.type === 'chromate') {
+              ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+              ctx.fillStyle = p.color;
+              ctx.fill();
+              ctx.lineWidth = 1.25;
+              ctx.strokeStyle = '#ca8a04';
+              ctx.stroke();
+            } else {
+              ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+              ctx.fillStyle = p.color;
+              ctx.fill();
+            }
+          });
+
+          // Simulate random aesthetic collision reactions
+          if (Math.random() < 0.015 && particles.length > 4) {
+            const dIdx = particles.findIndex(p => p.type === 'dichromate');
+            const wIdx = particles.findIndex(p => p.type === 'water');
+            if (dIdx !== -1 && wIdx !== -1) {
+              const dist = Math.hypot(particles[dIdx].x - particles[wIdx].x, particles[dIdx].y - particles[wIdx].y);
+              if (dist < 40) {
+                // Glow flash
+                ctx.beginPath();
+                ctx.arc((particles[dIdx].x + particles[wIdx].x)/2, (particles[dIdx].y + particles[wIdx].y)/2, 22, 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.fill();
+                showSparkNotice('✨ 입자 결합에 의한 정반응 시각화 발생! (Cr₂O₇²⁻ + H₂O → 2CrO₄²⁻ + 2H⁺)');
+              }
+            }
+          }
+        }
+
+        // C. Beaker Outline rendering
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(beakerLeft - 8, beakerTop - 4);
+        ctx.lineTo(beakerLeft + 8, beakerTop);
+        ctx.lineTo(beakerLeft, beakerBottom - 16);
+        ctx.arcTo(beakerLeft, beakerBottom, beakerLeft + 20, beakerBottom, 20);
+        ctx.lineTo(beakerRight - 20, beakerBottom);
+        ctx.arcTo(beakerRight, beakerBottom, beakerRight, beakerBottom - 20, 20);
+        ctx.lineTo(beakerRight, beakerTop);
+        ctx.lineTo(beakerRight + 8, beakerTop - 4);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(w / 2, beakerTop, beakerWidth / 2, 12, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Graduation markings
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.55)';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        [0.25, 0.5, 0.75].forEach(level => {
+          const yPos = beakerBottom - beakerHeight * level;
+          ctx.fillRect(beakerRight - 18, yPos, 12, 1.5);
+          ctx.fillText(`${Math.round(level * 500)} ml`, beakerRight - 65, yPos + 3);
+        });
+
+        // Label on glass
+        ctx.fillStyle = 'rgba(71, 85, 105, 0.4)';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Cr₂O₇²⁻ ⇌ CrO₄²⁻', w / 2, beakerBottom - 25);
+
+        requestAnimationFrame(runVisualAnimation);
+      }
+
+      // Mathematical chemical formula mechanics
+      function calculatePH(hPlus) {
+        const molarH = hPlus * 1e-3;
+        if (molarH <= 0) return 14;
+        const computed = -Math.log10(molarH);
+        return Math.max(1.1, Math.min(12.5, computed));
+      }
+
+      function updateDashboardAndSliders() {
+        // Update sliders & labels
+        document.getElementById('lbl-dichromate').innerText = `${simState.dichromate.toFixed(1)} mM`;
+        document.getElementById('lbl-chromate').innerText = `${simState.chromate.toFixed(1)} mM`;
+        document.getElementById('lbl-hplus').innerText = `${simState.hPlus.toFixed(2)} mM`;
+        document.getElementById('lbl-water').innerText = `${simState.water.toFixed(1)} 상대치`;
+
+        document.getElementById('hud-dichromate').innerText = `${simState.dichromate.toFixed(1)} mM`;
+        document.getElementById('hud-chromate').innerText = `${simState.chromate.toFixed(1)} mM`;
+        document.getElementById('hud-hplus').innerText = `${simState.hPlus.toFixed(2)} mM`;
+        document.getElementById('hud-water').innerText = `${simState.water.toFixed(1)} 상대치`;
+
+        document.getElementById('slider-dichromate').value = simState.dichromate;
+        document.getElementById('slider-chromate').value = simState.chromate;
+        document.getElementById('slider-hplus').value = simState.hPlus;
+        document.getElementById('slider-water').value = simState.water;
+
+        // pH displays
+        const ph = calculatePH(simState.hPlus);
+        document.getElementById('pH-display').innerText = ph.toFixed(1);
+        
+        // ph sliding pointer
+        const pct = Math.min(100, Math.max(0, ((ph - 1.1) / 11.4) * 100));
+        document.getElementById('ph-marker').style.left = `${pct}%`;
+
+        // Qc & Kc Ratio
+        const k_eq = simState.kf / simState.kr;
+        const qc = (Math.pow(simState.chromate, 1.4) * Math.pow(simState.hPlus, 1.4)) / (simState.dichromate * simState.water + 0.01);
+        const ratio = qc / k_eq;
+        document.getElementById('qckc-display').innerText = ratio.toFixed(2);
+
+        // State label badge
+        const badge = document.getElementById('state-badge');
+        const footerText = document.getElementById('equilibrium-rate-compare-text');
+
+        if (Math.abs(ratio - 1) < 0.07) {
+          badge.innerText = '동적평형';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-500/20 text-emerald-300';
+          footerText.innerText = '✓ 완벽한 동적 평형 상태에 정전되었습니다. 정반응 속도와 역반응 속도가 거의 같습니다.';
+        } else if (ratio < 1) {
+          badge.innerText = '정반응 우세';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-orange-500/20 text-orange-300 animate-pulse';
+          footerText.innerText = '→ 정반응이 우세하게 작동하여 노란색의 크롬산 이온 농도가 상승하는 중입니다.';
+        } else {
+          badge.innerText = '역반응 우세';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-indigo-500/20 text-indigo-300 animate-pulse';
+          footerText.innerText = '← 역반응이 빠르게 개입하여 주황색의 다이크롬산 이온 농도를 증가시키고 있습니다.';
+        }
+      }
+
+      // 3. Simulation Engine Core Tick
+      function runSimTick() {
+        const f_rate = simState.kf * simState.dichromate * simState.water;
+        const r_rate = simState.kr * Math.pow(simState.chromate, 1.4) * Math.pow(simState.hPlus, 1.4);
+
+        const dt = 0.08 * simState.speed;
+        const speedMultiplierStep = (f_rate - r_rate) * dt;
+
+        // Euler integrations
+        simState.dichromate = Math.max(0.1, Math.min(12, simState.dichromate - speedMultiplierStep));
+        simState.water = Math.max(0.1, Math.min(15, simState.water - speedMultiplierStep));
+        simState.chromate = Math.max(0.1, Math.min(12, simState.chromate + 2 * speedMultiplierStep));
+        simState.hPlus = Math.max(0.01, Math.min(10, simState.hPlus + 2 * speedMultiplierStep));
+
+        // Push to logs
+        simState.timeCounter++;
+        simState.history.push({
+          time: simState.timeCounter,
+          dichromate: parseFloat(simState.dichromate.toFixed(2)),
+          water: parseFloat(simState.water.toFixed(2)),
+          chromate: parseFloat(simState.chromate.toFixed(2)),
+          hPlus: parseFloat(simState.hPlus.toFixed(2)),
+          pH: parseFloat(calculatePH(simState.hPlus).toFixed(2)),
+          forwardRate: parseFloat(f_rate.toFixed(3)),
+          reverseRate: parseFloat(r_rate.toFixed(3))
+        });
+
+        if (simState.history.length > simState.maxHistoryLength) {
+          simState.history.shift();
+        }
+
+        updateDashboardAndSliders();
+        syncParticlePool();
+        updateChart();
+      }
+
+      let simInterval;
+      function startSimTimer() {
+        if (simInterval) clearInterval(simInterval);
+        simInterval = setInterval(() => {
+          if (simState.isRunning) {
+            runSimTick();
+          }
+        }, 150);
+      }
+
+      // Spark Notice Tooltip log
+      let sparkTimeout;
+      function showSparkNotice(text) {
+        const container = document.getElementById('spark-notice');
+        const output = document.getElementById('spark-text');
+        container.classList.remove('hidden');
+        output.innerText = text;
+        
+        clearTimeout(sparkTimeout);
+        sparkTimeout = setTimeout(() => {
+          container.classList.add('hidden');
+        }, 3000);
+      }
+
+      // UI Notifications Helper
+      let toastTimeout;
+      function showToast(text) {
+        const banner = document.getElementById('alert-banner');
+        const txt = document.getElementById('alert-text');
+        banner.classList.remove('hidden');
+        txt.innerText = text;
+
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 4000);
+      }
+
+      // 4. UI Handler & Listeners setup
+      function setupListeners() {
+        // Play Pause State
+        const playBtn = document.getElementById('play-pause-btn');
+        const playText = document.getElementById('play-text');
+        
+        playBtn.addEventListener('click', () => {
+          simState.isRunning = !simState.isRunning;
+          if (simState.isRunning) {
+            playBtn.className = 'flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer transition-all';
+            playText.innerText = '시뮬레이션 일시정지';
+            playBtn.querySelector('i').setAttribute('data-lucide', 'pause');
+          } else {
+            playBtn.className = 'flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer transition-all';
+            playText.innerText = '시뮬레이션 재생';
+            playBtn.querySelector('i').setAttribute('data-lucide', 'play');
+          }
+          lucide.createIcons();
+        });
+
+        // Reset
+        document.getElementById('reset-btn').addEventListener('click', () => {
+          simState.dichromate = 4.0;
+          simState.water = 6.0;
+          simState.chromate = 3.0;
+          simState.hPlus = 1.5;
+          simState.kf = 0.12;
+          simState.kr = 0.08;
+          simState.timeCounter = 0;
+          simState.history = [];
+          
+          showToast('🔄 시뮬레이션 상태가 표준 조건으로 리셋되었습니다.');
+          
+          for (let i = 0; i < 20; i++) {
+            simState.history.push({
+              time: i - 20,
+              dichromate: simState.dichromate,
+              water: simState.water,
+              chromate: simState.chromate,
+              hPlus: simState.hPlus,
+              pH: calculatePH(simState.hPlus),
+              forwardRate: simState.kf * simState.dichromate * simState.water,
+              reverseRate: simState.kr * Math.pow(simState.chromate, 1.4) * Math.pow(simState.hPlus, 1.4)
+            });
+          }
+
+          updateDashboardAndSliders();
+          syncParticlePool();
+          updateChart();
+        });
+
+        // Speed selectors
+        const speedBtns = document.querySelectorAll('.speed-btn');
+        speedBtns.forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const chosenSpeed = parseInt(e.target.getAttribute('data-speed'));
+            simState.speed = chosenSpeed;
+            
+            speedBtns.forEach(b => {
+              b.className = 'speed-btn px-2 py-1 text-xs font-mono rounded bg-white text-slate-600 border border-slate-200 cursor-pointer';
+            });
+            e.target.className = 'speed-btn px-2 py-1 text-xs font-mono rounded bg-slate-800 text-white font-bold cursor-pointer';
+          });
+        });
+
+        // Chemical Instant Action Injectors
+        document.getElementById('inject-acid').addEventListener('click', () => {
+          simState.hPlus = Math.min(10, simState.hPlus + 3.0);
+          showToast('⚡ 산(H⁺) 대량 주입! 역반응을 가속하여 주황색(다이크롬산)을 형성합니다.');
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+
+        document.getElementById('inject-base').addEventListener('click', () => {
+          simState.hPlus = Math.max(0.1, simState.hPlus - 1.2);
+          simState.water = Math.min(15, simState.water + 1.0);
+          showToast('✨ 수산화 이온(OH⁻) 주입! 수소 이온(H⁺)을 물로 중화하여 정반응(노란색)을 촉진합니다.');
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+
+        document.getElementById('inject-water').addEventListener('click', () => {
+          simState.water = Math.min(15, simState.water + 3.0);
+          showToast('💧 순수 증류수(H₂O) 대량 주입! 반응물을 극대화시켜 평형을 오른쪽으로 이동시킵니다.');
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+
+        // Sliders updates
+        document.getElementById('slider-dichromate').addEventListener('input', (e) => {
+          simState.dichromate = parseFloat(e.target.value);
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+        document.getElementById('slider-chromate').addEventListener('input', (e) => {
+          simState.chromate = parseFloat(e.target.value);
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+        document.getElementById('slider-hplus').addEventListener('input', (e) => {
+          simState.hPlus = parseFloat(e.target.value);
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+        document.getElementById('slider-water').addEventListener('input', (e) => {
+          simState.water = parseFloat(e.target.value);
+          updateDashboardAndSliders();
+          syncParticlePool();
+        });
+
+        document.getElementById('slider-kf').addEventListener('input', (e) => {
+          simState.kf = parseFloat(e.target.value);
+          document.getElementById('lbl-kf').innerText = simState.kf;
+        });
+        document.getElementById('slider-kr').addEventListener('input', (e) => {
+          simState.kr = parseFloat(e.target.value);
+          document.getElementById('lbl-kr').innerText = simState.kr;
+        });
+
+        // Molecule Switch Button
+        document.getElementById('toggle-molecules-btn').addEventListener('click', (e) => {
+          simState.showMolecules = !simState.showMolecules;
+          const btn = document.getElementById('toggle-molecules-btn');
+          if (simState.showMolecules) {
+            btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-600 border border-amber-200 cursor-pointer hover:bg-amber-100 transition-all';
+            btn.querySelector('span').innerText = '분자 모드 ON';
+          } else {
+            btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer hover:bg-slate-200 transition-all';
+            btn.querySelector('span').innerText = '용액 색상 전용';
+          }
+        });
+
+        // Chart switching Tabs
+        document.getElementById('chart-tab-conc').addEventListener('click', (e) => {
+          activeChartTab = 'concentration';
+          document.getElementById('chart-tab-conc').className = 'px-3.5 py-1.5 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition-all';
+          document.getElementById('chart-tab-rates').className = 'px-3.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-medium transition-all ml-1';
+          updateChart();
+        });
+
+        document.getElementById('chart-tab-rates').addEventListener('click', (e) => {
+          activeChartTab = 'rates';
+          document.getElementById('chart-tab-rates').className = 'px-3.5 py-1.5 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition-all';
+          document.getElementById('chart-tab-conc').className = 'px-3.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-medium transition-all mr-1';
+          updateChart();
+        });
+      }
+
+      // 5. Inits
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        initChart();
+        syncParticlePool();
+        updateDashboardAndSliders();
+        setupListeners();
+        
+        // Start Loops
+        runVisualAnimation();
+        startSimTimer();
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+      });
+    </script>
+  </body>
+</html>

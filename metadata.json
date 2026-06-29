@@ -1,0 +1,6 @@
+{
+  "name": "다이크롬산-크롬산 평형 시뮬레이터",
+  "description": "농도 변화와 가역 반응에 따른 다이크롬산 이온(주황색)과 크롬산 이온(노란색)의 화학 평형 상태 및 정반응/역반응 속도를 실시간으로 시각화하고 관찰하는 시뮬레이터입니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
